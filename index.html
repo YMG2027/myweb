@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>番茄风格随机抽取</title>
+  <style>
+    :root{
+      --bg1:#a1c4fd; /* 淡蓝渐变1 */
+      --bg2:#c2e9fb; /* 淡蓝渐变2 */
+      --primary:#66a6ff; /* 主色 */
+      --primary-weak:#89f7fe; /* 主色浅 */
+      --glass: rgba(255,255,255,0.9);
+      --glass-weak: rgba(255,255,255,0.75);
+      --text:#0b3350;
+      --success:#24b47e; 
+      --danger:#ef476f;
+      --warning:#f5a623;
+      --shadow: 0 10px 24px rgba(0,0,0,0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "Microsoft YaHei", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      position: relative;
+      overflow: hidden;
+    }
+
+    header {
+      width: 100%;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: white;
+      font-size: 18px;
+      font-weight: 600;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    .menu-btn, .icon-btn{
+      background: rgba(255,255,255,0.2);
+      border: none;
+      padding: 10px 14px;
+      border-radius: 12px;
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+      transition: transform .08s ease, background .2s ease;
+      backdrop-filter: blur(8px);
+    }
+    .menu-btn:active, .icon-btn:active{ transform: scale(0.98); }
+    .menu-btn:hover, .icon-btn:hover{ background: rgba(255,255,255,0.32); }
+
+    .circle-btn {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, var(--primary-weak), var(--primary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: bold;
+      color: white;
+      border: none;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.2s ease, box-shadow .2s ease;
+      position: absolute;
+      bottom: 44px;
+    }
+    .circle-btn:hover { transform: scale(1.05); box-shadow: 0 14px 28px rgba(0,0,0,0.18); }
+
+    .result-card {
+      padding: 34px 56px;
+      background: var(--glass);
+      backdrop-filter: blur(6px);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      font-size: 32px;
+      font-weight: 800;
+      text-align: center;
+      display: none;
+      animation: pop 0.28s ease;
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.9); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* 抽屉 & 遮罩 */
+    .overlay{
+      position: fixed; inset: 0; background: rgba(0,0,0,0.25); opacity: 0; pointer-events: none; transition: opacity .25s ease;
+    }
+    .overlay.show{ opacity:1; pointer-events: auto; }
+
+    .drawer {
+      position: fixed;
+      top: 0; right: -360px; height: 100%; width: 360px;
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      box-shadow: -2px 0 16px rgba(0,0,0,0.12);
+      padding: 18px 18px 24px 18px;
+      transition: right .28s ease;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .drawer.open { right: 0; }
+
+    .drawer-header { display: flex; align-items: center; justify-content: space-between; }
+    .drawer-title{ margin: 0; font-size: 18px; font-weight: 700; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .label { font-size: 12px; opacity: .8; }
+    .input, .textarea, .select, .btn {
+      width: 100%; border: 1px solid rgba(0,0,0,0.08); border-radius: 12px; padding: 10px 12px; font-size: 14px; background: white;
+    }
+    .textarea{ resize: vertical; min-height: 84px; }
+
+    .btn{ cursor: pointer; border: none; background: var(--primary); color: #fff; box-shadow: var(--shadow); transition: transform .08s ease, opacity .2s ease; }
+    .btn:active{ transform: translateY(1px); }
+    .btn.secondary{ background: #e6f0ff; color: var(--text); box-shadow: none; }
+    .btn.danger{ background: var(--danger); }
+
+    .section{ background: var(--glass-weak); border-radius: 16px; padding: 12px; box-shadow: 0 6px 16px rgba(0,0,0,0.06); }
+
+    .collections{ display: flex; flex-direction: column; gap: 8px; max-height: 38vh; overflow: auto; }
+    .collection-item{
+      display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; background: white; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.06);
+    }
+    .collection-name{ font-weight: 600; }
+    .count{ font-size: 12px; opacity: .7; }
+    .chip{ background: #eef6ff; color: var(--primary); border-radius: 999px; padding: 4px 8px; font-size: 12px; }
+
+    .icon-link{ background: transparent; border: none; cursor: pointer; font-size: 16px; padding: 6px; border-radius: 8px; }
+    .icon-link:hover{ background: #f3f7ff; }
+
+    /* Toast */
+    .toast{ position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; box-shadow: var(--shadow); }
+    .toast.show{ opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+    /* 小屏优化 */
+    @media (max-width: 420px){
+      .circle-btn{ bottom: 32px; }
+      .drawer{ width: 92vw; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>随机抽取</div>
+    <button class="menu-btn" id="menuToggle">合集</button>
+  </header>
+
+  <div class="result-card" id="result">结果将显示在这里</div>
+  <button class="circle-btn" id="startBtn">开始抽取</button>
+
+  <!-- 抽屉 & 遮罩 -->
+  <div class="overlay" id="overlay"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <h3 class="drawer-title">管理合集</h3>
+      <button class="icon-btn" id="drawerClose" aria-label="关闭合集面板">收起 ✕</button>
+    </div>
+
+    <!-- 选中当前抽取合集 -->
+    <div class="section">
+      <div class="field">
+        <label class="label" for="activeSelect">当前抽取合集</label>
+        <select class="select" id="activeSelect"></select>
+      </div>
+    </div>
+
+    <!-- 新建/编辑合辑表单 -->
+    <div class="section">
+      <div class="field">
+        <label class="label" for="collectionName">合集名称</label>
+        <input class="input" id="collectionName" placeholder="如：今日任务/点名/午餐选择" />
+      </div>
+      <div class="field">
+        <label class="label" for="collectionItems">内容（每行一个）</label>
+        <textarea class="textarea" id="collectionItems" placeholder="例：\n苹果\n香蕉\n樱桃"></textarea>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" id="saveCollectionBtn">保存</button>
+        <button class="btn secondary" id="resetFormBtn">清空</button>
+      </div>
+      <small class="label" id="formHint">提示：若输入的名称已存在，则视为“覆盖/重命名保存”（会替换原合集内容）。</small>
+    </div>
+
+    <!-- 合集列表 -->
+    <div class="section">
+      <div class="field" style="gap:10px;">
+        <div class="label">我的合集</div>
+        <div class="collections" id="collectionList"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ====== 数据层（含持久化） ======
+    const STORAGE_KEY = 'random_picker_collections_v1';
+    const ACTIVE_KEY = 'random_picker_active_v1';
+
+    let collections = {}; // { name: { items: [..], createdAt: num, updatedAt: num } }
+    let active = '';
+
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        collections = raw ? JSON.parse(raw) : {};
+        active = localStorage.getItem(ACTIVE_KEY) || '';
+      }catch(e){ collections = {}; active = ''; }
+    }
+    function saveState(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(collections));
+      localStorage.setItem(ACTIVE_KEY, active || '');
+    }
+
+    // ====== 工具 ======
+    const toastEl = document.getElementById('toast');
+    function toast(msg){
+      toastEl.textContent = msg; toastEl.classList.add('show');
+      clearTimeout(toastEl._t);
+      toastEl._t = setTimeout(()=> toastEl.classList.remove('show'), 1600);
+    }
+
+    function now(){ return Date.now(); }
+
+    // ====== 视图元素 ======
+    const startBtn = document.getElementById('startBtn');
+    const result = document.getElementById('result');
+
+    const drawer = document.getElementById('drawer');
+    const overlay = document.getElementById('overlay');
+    const menuToggle = document.getElementById('menuToggle');
+    const drawerClose = document.getElementById('drawerClose');
+
+    const activeSelect = document.getElementById('activeSelect');
+    const collectionNameInput = document.getElementById('collectionName');
+    const collectionItemsInput = document.getElementById('collectionItems');
+    const saveCollectionBtn = document.getElementById('saveCollectionBtn');
+    const resetFormBtn = document.getElementById('resetFormBtn');
+    const collectionList = document.getElementById('collectionList');
+
+    // ====== 抽屉交互 ======
+    function openDrawer(){ drawer.classList.add('open'); overlay.classList.add('show'); drawer.setAttribute('aria-hidden','false'); }
+    function closeDrawer(){ drawer.classList.remove('open'); overlay.classList.remove('show'); drawer.setAttribute('aria-hidden','true'); }
+
+    menuToggle.addEventListener('click', openDrawer);
+    drawerClose.addEventListener('click', closeDrawer);
+    overlay.addEventListener('click', closeDrawer);
+
+    // ====== 渲染 ======
+    function renderActiveSelect(){
+      activeSelect.innerHTML = '';
+      const names = Object.keys(collections);
+      if(names.length === 0){
+        const opt = document.createElement('option');
+        opt.value=''; opt.textContent='暂无合集，请先新建';
+        activeSelect.appendChild(opt);
+        return;
+      }
+      names.forEach(name=>{
+        const opt = document.createElement('option');
+        opt.value = name; opt.textContent = `${name}（${collections[name].items.length}）`;
+        if(name===active) opt.selected = true;
+        activeSelect.appendChild(opt);
+      });
+      if(!active && names.length>0){ active = names[0]; saveState(); }
+    }
+
+    function renderList(){
+      collectionList.innerHTML = '';
+      const names = Object.keys(collections);
+      if(names.length===0){
+        const empty = document.createElement('div');
+        empty.className = 'label';
+        empty.textContent = '还没有合集，先在上方创建一个吧~';
+        collectionList.appendChild(empty);
+        return;
+      }
+      names.forEach(name=>{
+        const { items } = collections[name];
+        const row = document.createElement('div');
+        row.className = 'collection-item';
+
+        const title = document.createElement('div');
+        title.innerHTML = `<div class="collection-name">${name}</div><div class="count">${items.length} 个条目</div>`;
+
+        const activeChip = document.createElement('div');
+        activeChip.className = 'chip';
+        activeChip.textContent = name===active ? '当前' : '设为当前';
+        activeChip.style.cursor='pointer';
+        activeChip.addEventListener('click', ()=>{ active=name; saveState(); renderActiveSelect(); renderList(); toast('已设置为当前抽取合集'); });
+
+        const editBtn = document.createElement('button');
+        editBtn.className = 'icon-link'; editBtn.title='编辑'; editBtn.textContent='✎';
+        editBtn.addEventListener('click', ()=>{
+          collectionNameInput.value = name;
+          collectionItemsInput.value = items.join('\n');
+          openDrawer();
+          toast('已载入至编辑表单');
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'icon-link'; delBtn.title='删除'; delBtn.textContent='🗑';
+        delBtn.addEventListener('click', ()=>{
+          if(confirm(`确认删除合集“${name}”？`)){
+            delete collections[name];
+            if(active===name){ active = Object.keys(collections)[0] || ''; }
+            saveState(); renderActiveSelect(); renderList(); toast('已删除');
+          }
+        });
+
+        row.appendChild(title);
+        row.appendChild(activeChip);
+        row.appendChild(editBtn);
+        row.appendChild(delBtn);
+        collectionList.appendChild(row);
+      });
+    }
+
+    // ====== 事件 ======
+    activeSelect.addEventListener('change', (e)=>{
+      active = e.target.value || '';
+      saveState(); renderList();
+    });
+
+    resetFormBtn.addEventListener('click', ()=>{ collectionNameInput.value=''; collectionItemsInput.value=''; });
+
+    saveCollectionBtn.addEventListener('click', ()=>{
+      const name = (collectionNameInput.value||'').trim();
+      const items = (collectionItemsInput.value||'').split('\n').map(s=>s.trim()).filter(Boolean);
+      if(!name){ toast('请输入合集名称'); return; }
+      if(items.length===0){ toast('请至少输入一条内容'); return; }
+      const exists = !!collections[name];
+      collections[name] = { items, createdAt: exists? collections[name].createdAt : now(), updatedAt: now() };
+      active = name; // 保存后设为当前
+      saveState();
+      renderActiveSelect();
+      renderList();
+      toast(exists? '已更新合集' : '已创建合集');
+      // 轻回馈：轻微震动（若支持）
+      if(navigator.vibrate){ navigator.vibrate(10); }
+    });
+
+    // 主按钮抽取
+    startBtn.addEventListener('click', ()=>{
+      if(!active || !collections[active]){ toast('请先创建并选择一个合集'); result.style.display='block'; result.textContent='请先创建并选择一个合集'; return; }
+      const pool = collections[active].items;
+      if(pool.length===0){ toast('当前合集没有内容'); return; }
+      // 简单“呼吸”动画反馈
+      startBtn.style.transform='scale(0.95)';
+      setTimeout(()=> startBtn.style.transform='scale(1)', 120);
+
+      const pick = pool[Math.floor(Math.random()*pool.length)];
+      result.textContent = `抽取结果：${pick}`;
+      result.style.display = 'block';
+    });
+
+    // ====== 初始化 ======
+    loadState();
+    renderActiveSelect();
+    renderList();
+  </script>
+</body>
+</html>
+
+<link rel="manifest" href="/myweb/manifest.json">
+<script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js");
+  }
+</script>
+
